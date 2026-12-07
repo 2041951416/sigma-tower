@@ -3,6 +3,7 @@ import { rmSync } from "node:fs";
 
 const URL = process.env.SUPABASE_URL;
 const KEY = process.env.SUPABASE_ANON_KEY;
+const APP = process.env.APP_URL || "http://127.0.0.1:8765/";
 if (!URL || !KEY) {
   console.error("Set SUPABASE_URL and SUPABASE_ANON_KEY env vars first.");
   process.exit(1);
@@ -21,19 +22,29 @@ const proc = spawn(EDGE, [
   `--remote-debugging-port=${PORT}`,
   `--user-data-dir=${USER_DATA}`,
   "--window-size=1440,1200",
-  "http://127.0.0.1:8765/"
+  APP
 ], { stdio: "ignore" });
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let page;
-for (let i = 0; i < 80; i += 1) {
+let lastPages = [];
+for (let i = 0; i < 160; i += 1) {
   try {
     const pages = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-    page = pages.find((p) => p.type === "page" && p.url.includes("8765"));
+    lastPages = pages;
+    const host = new URL(APP).host;
+    page =
+      pages.find((p) => p.url?.includes(host) && p.webSocketDebuggerUrl) ||
+      pages.find((p) => p.type === "page" && p.webSocketDebuggerUrl);
     if (page?.webSocketDebuggerUrl) break;
   } catch {}
   await wait(250);
 }
+if (!page) {
+  console.error("No page target. Targets:", lastPages.map((p) => p.url));
+  process.exit(1);
+}
+console.log("page target:", page.url);
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
 let seq = 0;
