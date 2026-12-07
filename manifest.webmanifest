@@ -1,0 +1,19 @@
+{
+  "name": "塔台 · SIGMA TOWER",
+  "short_name": "塔台",
+  "description": "两个人的自律塔台。每天 10 秒打卡，互相监督，拒绝独自坠机。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b12",
+  "theme_color": "#070b12",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="塔台 SIGMA TOWER">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e1825"/>
+      <stop offset="1" stop-color="#070b12"/>
+    </linearGradient>
+    <linearGradient id="tower" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9ff9a"/>
+      <stop offset="1" stop-color="#9fe32f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="118" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#c8ff4d" stroke-opacity=".10" stroke-width="3"/>
+  <circle cx="256" cy="256" r="126" fill="none" stroke="#4de1ff" stroke-opacity=".12" stroke-width="2"/>
+  <path d="M198 378 L230 228 L282 228 L314 378 Z" fill="url(#tower)" opacity=".92"/>
+  <rect x="214" y="198" width="84" height="26" rx="9" fill="#c8ff4d"/>
+  <path d="M256 198 L256 142" stroke="#c8ff4d" stroke-width="11" stroke-linecap="round"/>
+  <path d="M194 138 A88 88 0 0 1 318 138" fill="none" stroke="#4de1ff" stroke-width="9" stroke-linecap="round"/>
+  <path d="M166 138 A128 128 0 0 1 346 138" fill="none" stroke="#4de1ff" stroke-opacity=".45" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="256" cy="118" r="9" fill="#c8ff4d"/>
+  <rect x="220" y="404" width="72" height="13" rx="6" fill="#c8ff4d" opacity=".35"/>
+</svg>

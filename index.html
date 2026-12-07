@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>塔台 · SIGMA TOWER｜双人自律打卡</title>
+    <meta
+      name="description"
+      content="两个人的自律塔台。每天 10 秒打卡，互相监督，拒绝独自坠机。"
+    />
+    <meta name="theme-color" content="#070b12" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      // Capture boot/module errors even if app.js itself fails to execute.
+      window.__sigmaErrors = [];
+      window.addEventListener("error", function (event) {
+        window.__sigmaErrors.push(String(event.message || event.error || event));
+      });
+      window.addEventListener("unhandledrejection", function (event) {
+        window.__sigmaErrors.push(String(event.reason || event));
+      });
+    </script>
+  </head>
+  <body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="app">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="塔台首页">
+          <span class="brand-mark">◈</span>
+          <span class="brand-text">
+            <strong>塔台</strong>
+            <span>SIGMA TOWER</span>
+          </span>
+        </a>
+        <div class="top-status">
+          <span class="live-dot"></span>
+          <span id="modeLabel">双人编队在线 · 本地演示</span>
+          <span class="room-chip" id="roomCodeTop">SIGMA-42</span>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="inviteBtn" title="邀请队友" aria-label="邀请队友">
+            ＋
+          </button>
+          <button class="icon-btn" id="settingsBtn" title="设置" aria-label="设置">
+            ⚙
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div class="briefing glass">
+            <div class="briefing-top">
+              <span class="kicker">TOWER BRIEFING · 今日塔台播报</span>
+              <span class="date" id="dateLine"></span>
+            </div>
+            <h1 id="briefingTitle">塔台正在加载…</h1>
+            <p id="briefingBody"></p>
+            <div class="briefing-foot">
+              <span class="tag" id="briefingTag">今日空域</span>
+              <span class="duo-combo" id="duoCombo"></span>
+            </div>
+          </div>
+
+          <aside class="combo glass">
+            <div class="combo-label">DUO COMBO · 编队出勤</div>
+            <div class="combo-main"><span id="duoDays">0</span><small>天</small></div>
+            <div class="combo-sub">连续两人都来报备</div>
+            <div class="combo-rows">
+              <div><span>双人西格玛</span><strong id="duoSigmaDays">0</strong></div>
+              <div><span>今日出勤</span><strong id="todayAttendance">0/2</strong></div>
+            </div>
+            <p class="combo-note">诚实出勤比完美连击更重要。坠机也要回塔台。</p>
+          </aside>
+        </section>
+
+        <section class="duo-grid" id="userCards" aria-label="两位机长的状态"></section>
+
+        <section class="checkin glass" id="checkinPanel" aria-label="今日打卡"></section>
+
+        <section class="history glass">
+          <div class="section-head">
+            <div>
+              <span class="kicker">FLIGHT LOG · 飞行记录</span>
+              <h2>编队飞行记录</h2>
+            </div>
+            <div class="legend">
+              <span class="dot sigma"></span>西格玛
+              <span class="dot takeoff"></span>起飞
+              <span class="dot sos"></span>SOS
+              <span class="dot none"></span>未报备
+            </div>
+          </div>
+          <div class="heatmap" id="heatmap"></div>
+          <p class="heatmap-hint">← 左右滑动查看 30 天</p>
+        </section>
+
+        <section class="feed glass">
+          <div class="section-head">
+            <div>
+              <span class="kicker">TOWER COMMS · 塔台通讯</span>
+              <h2>最近动态</h2>
+            </div>
+            <button class="text-btn" id="refreshFeed">刷新</button>
+          </div>
+          <div id="feedList"></div>
+        </section>
+      </main>
+
+      <footer>
+        <span>塔台 · SIGMA TOWER</span>
+        <span>两个人的空域，别让队友独自坠机。</span>
+        <span class="footer-note">自律工具，不替代专业医疗建议。数据仅房间内两人可见。</span>
+      </footer>
+    </div>
+
+    <div class="onboarding-root" id="onboardingRoot"></div>
+    <div class="modal-root" id="modalRoot"></div>
+    <div class="toast-root" id="toastRoot"></div>
+
+    <script src="lib/supabase.js"></script>
+    <script src="config.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
