@@ -20,7 +20,7 @@
 - 动态塔台播报：根据两人状态、连击、时间生成不同文案
 - 打卡结果梗 + 可选的「黑匣子」备注
 - 个人西格玛连击、双人西格玛、编队出勤
-- 30 天双人热力图：可切换「今天起 30 天 / 近 30 天历史」；今天起模式把过去放左、未来放右
+- 30 天双人热力图：可切换「过去 → 未来 / 近 30 天历史」；默认把过去放左、今天居中、未来放右
 - **账号注册 / 邮箱登录**：数据跟账号绑定，换设备登录可恢复；旧的游客设备在设置里绑定邮箱即可保留数据
 - **从头像相册上传**：自动裁剪 256×256，存 Supabase Storage，双人卡片/热力图/动态同步显示
 - 支援话术（不补刀，只递水）
@@ -59,7 +59,7 @@ http://localhost:8765
 GitHub Pages 可以免费托管这个静态前端：
 
 1. 在 GitHub 新建一个仓库（public 即可；数据不在仓库里）。
-2. 把 `C:\Users\20419\sigma-tower` 里的文件推上去（至少包括 `index.html`、`styles.css`、`app.js`、`memes.js`、`config.js`、`lib/supabase.js`、`manifest.webmanifest`、`sw.js`、`icon.svg`）。
+2. 把 `C:\Users\20419\sigma-tower` 里的文件推上去（至少包括 `index.html`、`styles.css`、`skin.css`、`app.js`、`memes.js`、`config.js`、`lib/supabase.js`、`manifest.webmanifest`、`sw.js`、`icon.svg`）。
 3. 仓库 **Settings → Pages → Build and deployment → Deploy from a branch**，选择 `main` / root。
 4. 等 1–2 分钟，访问 `https://你的用户名.github.io/仓库名/`。
 
@@ -133,11 +133,13 @@ window.APP_CONFIG = {
 - 资料/头像修改通过 `update_profile` RPC + Storage；
 - 断线/切回页面时自动刷新；
 - 设置里可连接 / 断开 Supabase，或回到本地演示；
-- 飞行记录：`今天起 30 天`（过去左、未来右）与 `近 30 天历史` 可切换，偏好存本机。
+- 飞行记录：`过去 → 未来`（过去左、今天居中、未来右）与 `近 30 天历史` 可切换，偏好存本机。
 
 ### 验证状态
 
-- 本地演示模式、打卡、支援、切换视角、单人等待队友：已用 Edge 无头浏览器跑过交互测试。
+- 2026-12-09：明亮 iOS 玻璃皮肤、`过去 → 未来 / 近 30 天历史` 切换、本地头像上传、打卡弹窗、移动端 390px 无横向溢出，已用 Edge + Playwright 跑过；无控制台错误。
+- 2026-12-09：真实 Supabase 登录页/注册页/游客进入 onboarding 已验证（游客会创建匿名 Auth 用户，不写房间/打卡）。
+- **邮箱注册、游客绑定邮箱、Storage 头像上传**需要先完成 Supabase 的 Email provider 配置和 `supabase-migration-v2.sql`；当前尚未做真实邮箱/Storage 的端到端测试。
 - **真实 Supabase 双浏览器 E2E 已通过**（2026-12-07，项目 `icbnygtjyanoikmljvci`）：
   - 两个独立浏览器匿名登录
   - A 创建房间 / B 加入
@@ -165,12 +167,14 @@ delete from public.rooms where code in ('8270AA52', '2041C68E');
 ```
 sigma-tower/
 ├─ index.html               页面骨架
-├─ styles.css               深色玻璃 + 霓虹塔台风格
-├─ app.js                   状态、渲染、交互、本地/Supabase 数据层
+├─ styles.css               基础布局与组件
+├─ skin.css                 明亮 iOS 玻璃皮肤 + 动效
+├─ app.js                   状态、渲染、交互、认证/头像/本地/Supabase 数据层
 ├─ memes.js                 动态梗文案库（段位/破功/双人/支援）
 ├─ config.js                Supabase 配置（默认本地演示）
 ├─ lib/supabase.js          本地 vendored Supabase JS（避免 CDN 依赖）
-├─ supabase-schema.sql      Supabase 表、RPC、RLS、Realtime
+├─ supabase-schema.sql      Supabase 表、RPC、RLS、Realtime、头像桶
+├─ supabase-migration-v2.sql 旧项目升级（头像字段/桶/三参数 update_profile）
 ├─ PRODUCT.md               产品方案（定位/机制/路线图/指标/风险）
 ├─ manifest.webmanifest     PWA manifest
 ├─ sw.js                    service worker（network-first 缓存）
@@ -191,9 +195,11 @@ sigma-tower/
 
 ## 下一步
 
-1. 建一个 Supabase 免费项目，执行 `supabase-schema.sql`，开启 Anonymous sign-ins。
-2. 把 Project URL + anon key 填入 `config.js`（或页面设置）。
-3. 部署到 GitHub Pages，两个人打开同一个地址，创建/加入房间实测。
-4. V1：周报、提醒、分享卡片、数据导出/删除、邮箱身份恢复。
+1. 建一个 Supabase 免费项目，执行 `supabase-schema.sql`；已有项目执行 `supabase-migration-v2.sql`。
+2. 开启 Email provider；需要游客模式时再开启 Anonymous sign-ins。
+3. 把 Project URL + anon key 填入 `config.js`（或页面设置）。
+4. 部署到 GitHub Pages；两个人用邮箱注册/登录，创建/加入房间实测。
+5. 已有游客数据：先在设置里绑定邮箱，再测试换设备登录和头像上传。
+6. V1：周报、提醒、分享卡片、数据导出/删除、邮箱找回密码。
 
 更完整的产品思路见 `PRODUCT.md`。

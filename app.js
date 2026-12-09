@@ -541,6 +541,7 @@ function renderAuth() {
   const root = $("#authRoot");
   if (!root) return;
   hideOnboarding();
+  document.body.classList.add("auth-active");
   const busy = authBusy;
   const tab = authTab;
   const disabled = busy ? "disabled" : "";
@@ -588,6 +589,7 @@ function renderAuth() {
 function hideAuth() {
   const root = $("#authRoot");
   if (root) root.innerHTML = "";
+  document.body.classList.remove("auth-active");
 }
 
 function captureAuthInputs() {
@@ -601,6 +603,7 @@ function renderOnboarding() {
   const root = $("#onboardingRoot");
   if (!root) return;
   hideAuth();
+  document.body.classList.add("onboarding-active");
   const busy = onboardBusy;
   const tab = onboardTab;
   const title = tab === "create" ? "建一座两人的塔台" : "加入队友的塔台";
@@ -659,6 +662,7 @@ function renderOnboarding() {
 function hideOnboarding() {
   const root = $("#onboardingRoot");
   if (root) root.innerHTML = "";
+  document.body.classList.remove("onboarding-active");
 }
 
 function captureOnboardInputs() {
@@ -903,8 +907,8 @@ function renderHeatmap() {
 
   const toggle = $("#heatmapToggle");
   if (toggle) {
-    toggle.textContent = futureMode ? "今天起 30 天" : "近 30 天历史";
-    toggle.title = "切换时间轴：今天起 30 天 / 近 30 天历史";
+    toggle.textContent = futureMode ? "过去 → 未来" : "近 30 天历史";
+    toggle.title = "切换时间轴：过去 → 未来 / 近 30 天历史";
   }
 
   $("#heatmap").innerHTML = `
@@ -924,7 +928,7 @@ function toggleHeatmap() {
     localStorage.setItem("sigma-tower-heatmap-mode", heatmapMode);
   } catch {}
   renderHeatmap();
-  toast(heatmapMode === "future" ? "已切到：今天起 30 天" : "已切到：近 30 天历史");
+  toast(heatmapMode === "future" ? "已切到：过去 → 未来" : "已切到：近 30 天历史");
 }
 
 function renderFeed() {
@@ -1241,10 +1245,13 @@ function accountSection() {
       </div>
     `;
   }
+  const confirmed = Boolean(authUser.email_confirmed_at);
   return `
     <div class="settings-block">
       <h3>账号</h3>
-      <span class="account-badge bound">已绑定 · ${escapeHtml(authUser.email || "邮箱账号")}</span>
+      <span class="account-badge ${confirmed ? "bound" : ""}">${
+        confirmed ? "已绑定" : "待邮箱确认"
+      } · ${escapeHtml(authUser.email || "邮箱账号")}</span>
       <p class="muted">换设备时用这个邮箱登录，房间和打卡数据会自动恢复。</p>
       <button class="btn btn-ghost" data-action="sign-out">退出登录</button>
     </div>
