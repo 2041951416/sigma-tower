@@ -1678,6 +1678,7 @@ async function bindEmail() {
       toast("确认邮件已发送，点击邮件里的链接即可完成绑定");
     }
     closeModal();
+    render();
     openSettingsModal();
   } catch (err) {
     toast("绑定失败：" + humanizeAuthError(err));
