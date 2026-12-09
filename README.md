@@ -20,10 +20,13 @@
 - 动态塔台播报：根据两人状态、连击、时间生成不同文案
 - 打卡结果梗 + 可选的「黑匣子」备注
 - 个人西格玛连击、双人西格玛、编队出勤
-- 30 天双人热力图
+- 30 天双人热力图：可切换「今天起 30 天 / 近 30 天历史」；今天起模式把过去放左、未来放右
+- **账号注册 / 邮箱登录**：数据跟账号绑定，换设备登录可恢复；旧的游客设备在设置里绑定邮箱即可保留数据
+- **从头像相册上传**：自动裁剪 256×256，存 Supabase Storage，双人卡片/热力图/动态同步显示
 - 支援话术（不补刀，只递水）
 - 邀请房间 / 复制链接
 - 设置、资料编辑、导出 JSON、重置演示
+- **明亮 iOS 玻璃皮肤 + 动效**：hero 入场、按钮高光、卡片悬浮、背景极光；支持「减少动态效果」
 - PWA：可安装到桌面，离线缓存
 
 > 默认是**本地演示模式**：数据存在浏览器 localStorage，方便先看交互和文案。
@@ -78,15 +81,20 @@ GitHub Pages（静态前端）  <──HTTPS──>  Supabase（Postgres + Auth 
 - 不需要自己买服务器、写后端 API。
 - RLS 行级权限：只有同一房间的两个人能读写。
 - Realtime：对方打卡/支援后，页面实时更新。
-- 匿名登录：不用注册邮箱，打开就能用；V1 可加邮箱 magic link 找回身份。
+- **邮箱账号 + 游客模式**：注册后数据跟账号走；游客可先体验，之后在设置里绑定邮箱保留数据。
+- **头像 Storage**：`avatars` 公共桶，写入只允许本人目录。
 
 ### 接入步骤（约 5 分钟）
 
 1. 在 [supabase.com](https://supabase.com) 新建一个免费项目。
 2. 打开 **SQL Editor**，把 `supabase-schema.sql` 全部粘贴执行。
-3. 打开 **Authentication → Providers → Anonymous sign-ins**，启用匿名登录。
-4. 复制 **Project URL** 和 **anon public key**。
-5. 把这两个值填到 `config.js`（填好两个值就会自动进入真实模式）：
+   - 如果是**已经部署过**的旧项目，额外执行 `supabase-migration-v2.sql`（头像字段、头像桶、三参数 `update_profile`）。
+3. **Authentication → Providers → Email** 保持开启（邮箱注册/登录）。
+   - 想注册后立刻登录：关闭 **Confirm email**；
+   - 保留邮箱确认：到 **Authentication → URL Configuration**，把 `https://2041951416.github.io/sigma-tower/` 加入 Site URL 和 Redirect URLs。本项目注册/绑定时会把当前页面作为 `emailRedirectTo`。
+4. **Authentication → Providers → Anonymous sign-ins** 可选：开启后游客可以先体验；不开启就只允许邮箱账号。
+5. 复制 **Project URL** 和 **anon public key**。
+6. 把这两个值填到 `config.js`（填好两个值就会自动进入真实模式）：
 
 ```js
 window.APP_CONFIG = {
@@ -97,24 +105,35 @@ window.APP_CONFIG = {
 
 也可以不改文件：在演示版页面点 **设置 → 连接 Supabase**，把 URL 和 anon key 粘进去，页面会保存到本机并自动切换到真实模式。正式部署给两个人用时，建议直接写进 `config.js`，这样对方打开网页就能进入 onboarding。
 
-6. 两个人都打开同一个部署地址：
+7. 两个人都打开同一个部署地址：
+   - 各自用邮箱注册 / 登录（或先用游客模式）；
    - 第一个人点「创建塔台」，得到 8 位房间码；
    - 第二个人点「加入塔台」，输入房间码，或直接打开邀请链接。
 
-> 真实模式下，**同一个浏览器里的两个普通标签页属于同一个匿名账号**。要模拟两个人，请用两个不同浏览器、一个无痕窗口，或两台设备。
+> 同一个浏览器里的两个普通标签页属于同一个账号；要模拟两个人，请用两个不同浏览器、无痕窗口或两台设备。
+
+### 账号与头像
+
+- 新用户：登录页用邮箱 + 密码注册；注册后创建/加入房间。
+- 已有游客数据：设置 → 账号 → **绑定邮箱，保留数据**。Supabase 更新的是同一个 `user_id`，房间和打卡不会丢。
+- 换设备：用同一邮箱登录，`members` / `checkins` 自动恢复。
+- 邮箱确认：如果 Supabase 开着 Confirm email，注册/绑定后会收到确认邮件；点链接回到本站即可。若不想多一步，可在 Supabase 关闭 Confirm email。
+- 头像：设置 → 点击头像从相册选择；前端裁剪 256×256，上传 `avatars/<user_id>/...`，写回 `members.avatar_url`。
 
 ### 已实现的前端能力
 
-- 匿名登录 `signInAnonymously()`；
-- 自动恢复本机已有房间；
+- 邮箱注册 / 登录（`signUp` / `signInWithPassword`）；游客模式保留；
+- 游客绑定邮箱（`updateUser` 同一 user_id，数据不迁移）；
+- 自动恢复本机已有房间；换设备登录恢复数据；
 - 创建 / 加入房间（Supabase RPC：`create_room` / `join_room`）；
 - 拉取 `members` / `checkins` / `nudges`；
-- 订阅 Realtime：对方打卡、支援、改名、加入时自动刷新；
+- 订阅 Realtime：对方打卡、支援、改名、换头像、加入时自动刷新；
 - 打卡 `upsert` 到 `checkins`（同一天可更正）；
 - 支援 `insert` 到 `nudges`；
-- 资料修改通过 `update_profile` RPC；
+- 资料/头像修改通过 `update_profile` RPC + Storage；
 - 断线/切回页面时自动刷新；
-- 设置里可连接 / 断开 Supabase，或回到本地演示。
+- 设置里可连接 / 断开 Supabase，或回到本地演示；
+- 飞行记录：`今天起 30 天`（过去左、未来右）与 `近 30 天历史` 可切换，偏好存本机。
 
 ### 验证状态
 
@@ -138,7 +157,8 @@ delete from public.rooms where code in ('8270AA52', '2041C68E');
 - 前端只放 **anon public key**，它是公开的；权限由 RLS 控制。
 - **绝对不要把 `service_role` key 放到前端或 GitHub。**
 - 房间码 8 位随机，最多 2 人；两个人各自只能写自己的打卡。
-- 匿名身份存在浏览器里；清缓存/换设备会丢失身份。V1 建议加邮箱 magic link。
+- 邮箱账号由 Supabase Auth 管理；游客身份仍存在浏览器里，清缓存/换设备会丢失，**请先在设置里绑定邮箱**。
+- 头像桶是公开读取的（只有拿到具体 URL 才能看到）；写入只允许本人 `user_id` 目录。不要上传敏感图片。
 
 ## 项目结构
 

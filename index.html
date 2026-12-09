@@ -8,11 +8,12 @@
       name="description"
       content="两个人的自律塔台。每天 10 秒打卡，互相监督，拒绝独自坠机。"
     />
-    <meta name="theme-color" content="#070b12" />
+    <meta name="theme-color" content="#eef5ff" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon.svg" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="skin.css" />
     <script>
       // Capture boot/module errors even if app.js itself fails to execute.
       window.__sigmaErrors = [];
@@ -26,6 +27,7 @@
   </head>
   <body>
     <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-aurora" aria-hidden="true"></div>
     <div class="app">
       <header class="topbar">
         <a class="brand" href="./" aria-label="塔台首页">
@@ -41,6 +43,9 @@
           <span class="room-chip" id="roomCodeTop">SIGMA-42</span>
         </div>
         <div class="top-actions">
+          <button class="icon-btn" id="accountBtn" title="账号与头像" aria-label="账号与头像">
+            👤
+          </button>
           <button class="icon-btn" id="inviteBtn" title="邀请队友" aria-label="邀请队友">
             ＋
           </button>
@@ -87,15 +92,21 @@
               <span class="kicker">FLIGHT LOG · 飞行记录</span>
               <h2>编队飞行记录</h2>
             </div>
-            <div class="legend">
-              <span class="dot sigma"></span>西格玛
-              <span class="dot takeoff"></span>起飞
-              <span class="dot sos"></span>SOS
-              <span class="dot none"></span>未报备
+            <div class="heat-tools">
+              <button class="text-btn heat-toggle" id="heatmapToggle" data-action="toggle-heatmap">
+                今天起 30 天
+              </button>
+              <div class="legend">
+                <span class="dot sigma"></span>西格玛
+                <span class="dot takeoff"></span>起飞
+                <span class="dot sos"></span>SOS
+                <span class="dot none"></span>未报备
+                <span class="dot future"></span>未来
+              </div>
             </div>
           </div>
           <div class="heatmap" id="heatmap"></div>
-          <p class="heatmap-hint">← 左右滑动查看 30 天</p>
+          <p class="heatmap-hint">← 左右滑动 · 左侧过去，右侧未来</p>
         </section>
 
         <section class="feed glass">
@@ -117,6 +128,7 @@
       </footer>
     </div>
 
+    <div class="auth-root" id="authRoot"></div>
     <div class="onboarding-root" id="onboardingRoot"></div>
     <div class="modal-root" id="modalRoot"></div>
     <div class="toast-root" id="toastRoot"></div>

@@ -2,13 +2,13 @@
 // All copy is playful, non-explicit, and anti-shame. Aviation metaphors only.
 
 export const TIERS = [
-  { min: 100, key: "century", name: "百日巡航", short: "传说", color: "#f4ff9e" },
-  { min: 30, key: "legend", name: "戒色仙人", short: "仙人", color: "#c8ff4d" },
-  { min: 14, key: "captain", name: "西格玛机长", short: "机长", color: "#b7f34a" },
-  { min: 7, key: "cruise", name: "巡航高度", short: "巡航", color: "#8fe8ff" },
-  { min: 3, key: "stable", name: "空域稳定", short: "稳定", color: "#4de1ff" },
-  { min: 1, key: "observe", name: "塔台观察期", short: "观察", color: "#ffd166" },
-  { min: 0, key: "reset", name: "重启航线", short: "重启", color: "#ff8a7a" }
+  { min: 100, key: "century", name: "百日巡航", short: "传说", color: "#0a84ff" },
+  { min: 30, key: "legend", name: "戒色仙人", short: "仙人", color: "#34c759" },
+  { min: 14, key: "captain", name: "西格玛机长", short: "机长", color: "#30b0c7" },
+  { min: 7, key: "cruise", name: "巡航高度", short: "巡航", color: "#0a84ff" },
+  { min: 3, key: "stable", name: "空域稳定", short: "稳定", color: "#30b0c7" },
+  { min: 1, key: "observe", name: "塔台观察期", short: "观察", color: "#ff9f0a" },
+  { min: 0, key: "reset", name: "重启航线", short: "重启", color: "#ff6b5e" }
 ];
 
 export function tierFor(streak) {

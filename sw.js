@@ -1,9 +1,10 @@
 /* 塔台 · SIGMA TOWER — network-first PWA cache */
-const CACHE = "sigma-tower-v2";
+const CACHE = "sigma-tower-v3";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./skin.css",
   "./app.js",
   "./memes.js",
   "./config.js",

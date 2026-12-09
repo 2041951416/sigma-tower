@@ -27,10 +27,14 @@ create table if not exists public.members (
   user_id uuid not null references auth.users(id) on delete cascade,
   display_name text not null check (char_length(display_name) between 1 and 16),
   emoji text not null default '🦍',
+  avatar_url text,
   color text not null default '#c8ff4d',
   created_at timestamptz not null default now(),
   unique (room_id, user_id)
 );
+
+-- Additive migration for projects created before avatars existed.
+alter table public.members add column if not exists avatar_url text;
 
 create table if not exists public.checkins (
   id uuid primary key default gen_random_uuid(),
@@ -171,9 +175,12 @@ begin
 end;
 $$;
 
+drop function if exists public.update_profile(text, text);
+
 create or replace function public.update_profile(
   p_display_name text,
-  p_emoji text default '🦍'
+  p_emoji text default '🦍',
+  p_avatar_url text default null
 )
 returns void
 language plpgsql
@@ -190,7 +197,12 @@ begin
 
   update public.members
   set display_name = left(trim(p_display_name), 16),
-      emoji = left(p_emoji, 8)
+      emoji = left(p_emoji, 8),
+      avatar_url = case
+        when p_avatar_url is null then avatar_url
+        when p_avatar_url = '' then null
+        else left(p_avatar_url, 500)
+      end
   where user_id = auth.uid();
 end;
 $$;
@@ -270,12 +282,50 @@ grant insert on public.nudges to authenticated;
 grant execute on function public.is_room_member(uuid) to authenticated;
 grant execute on function public.create_room(text, text) to authenticated;
 grant execute on function public.join_room(text, text, text) to authenticated;
-grant execute on function public.update_profile(text, text) to authenticated;
+grant execute on function public.update_profile(text, text, text) to authenticated;
 
 revoke all on function public.is_room_member(uuid) from anon;
 revoke all on function public.create_room(text, text) from anon;
 revoke all on function public.join_room(text, text, text) from anon;
-revoke all on function public.update_profile(text, text) from anon;
+revoke all on function public.update_profile(text, text, text) from anon;
+
+-- ------------------------------------------------------------
+-- Avatar storage
+-- ------------------------------------------------------------
+
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "avatars read" on storage.objects;
+create policy "avatars read" on storage.objects
+  for select using (bucket_id = 'avatars');
+
+drop policy if exists "avatars insert own" on storage.objects;
+create policy "avatars insert own" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "avatars update own" on storage.objects;
+create policy "avatars update own" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "avatars delete own" on storage.objects;
+create policy "avatars delete own" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
 
 -- ------------------------------------------------------------
 -- Realtime

@@ -18,7 +18,7 @@ const IDENTITY_KEY = "sigma-tower-identity";
 const SUPABASE_CONF_KEY = "sigma-tower-supabase";
 const DEMO_FLAG_KEY = "sigma-tower-demo";
 const MAX_FEED = 14;
-const USER_COLORS = ["#c8ff4d", "#4de1ff"];
+const USER_COLORS = ["#0a84ff", "#30b0c7"];
 
 const STATUS_META = {
   sigma: { label: "西格玛", cls: "sigma", emoji: "🛡️" },
@@ -45,6 +45,21 @@ let onboardEmoji = "🦍";
 let onboardCode = "";
 let onboardBusy = false;
 let onboardError = "";
+
+let authTab = "login";
+let authEmail = "";
+let authPassword = "";
+let authBusy = false;
+let authError = "";
+let authNotice = "";
+
+let heatmapMode = (() => {
+  try {
+    return localStorage.getItem("sigma-tower-heatmap-mode") || "future";
+  } catch {
+    return "future";
+  }
+})();
 
 const queryRoom = new URLSearchParams(location.search).get("room") || "";
 if (queryRoom) {
@@ -451,6 +466,7 @@ function checkinEvent(c) {
   if (c.status === "sigma") {
     return {
       emoji: user.emoji,
+      avatarUrl: user.avatarUrl || null,
       name: user.name,
       color: user.color,
       text: "报备西格玛 +1。今日空域干净。",
@@ -461,6 +477,7 @@ function checkinEvent(c) {
   if (c.status === "takeoff") {
     return {
       emoji: user.emoji,
+      avatarUrl: user.avatarUrl || null,
       name: user.name,
       color: user.color,
       text: "的航班坠毁。已如实报备，明天复飞。",
@@ -470,6 +487,7 @@ function checkinEvent(c) {
   }
   return {
     emoji: user.emoji,
+    avatarUrl: user.avatarUrl || null,
     name: user.name,
     color: user.color,
     text: "发出 SOS。塔台已清空跑道。",
@@ -482,15 +500,34 @@ function checkinEvent(c) {
 /* Rendering                                                           */
 /* ------------------------------------------------------------------ */
 
+function avatarMarkup(user, extraClass = "") {
+  if (!user) return "…";
+  if (user.avatarUrl) {
+    return `<img class="${extraClass}" src="${escapeAttr(user.avatarUrl)}" alt="${escapeAttr(
+      user.name || "机长"
+    )} 的头像" loading="lazy" />`;
+  }
+  return user.emoji || "🦍";
+}
+
 function hasRoom() {
   return Boolean(state.room && state.users.length > 0);
 }
 
 function render() {
-  if (storeMode === "supabase" && !hasRoom()) {
-    renderOnboarding();
-    return;
+  if (storeMode === "supabase") {
+    if (!authUser) {
+      hideOnboarding();
+      renderAuth();
+      return;
+    }
+    if (!hasRoom()) {
+      hideAuth();
+      renderOnboarding();
+      return;
+    }
   }
+  hideAuth();
   hideOnboarding();
   renderHeader();
   renderBriefing();
@@ -500,9 +537,70 @@ function render() {
   renderFeed();
 }
 
+function renderAuth() {
+  const root = $("#authRoot");
+  if (!root) return;
+  hideOnboarding();
+  const busy = authBusy;
+  const tab = authTab;
+  const disabled = busy ? "disabled" : "";
+  const modeEl = $("#modeLabel");
+  if (modeEl) modeEl.textContent = busy ? "Supabase · 正在连接…" : "Supabase · 登录 / 注册";
+
+  root.innerHTML = `
+    <div class="auth-backdrop">
+      <div class="auth-card">
+        <div class="auth-brand">
+          <span class="brand-mark">◈</span>
+          <div><strong>塔台</strong><span>SIGMA TOWER</span></div>
+        </div>
+        <h1>${tab === "login" ? "登录塔台" : "注册账号"}</h1>
+        <p class="auth-lead">账号绑定你的数据。换设备登录后，房间、连击和打卡记录都会回来。</p>
+        <div class="seg auth-tabs">
+          <button class="seg-btn ${tab === "login" ? "active" : ""}" data-action="auth-tab" data-tab="login" ${disabled}>登录</button>
+          <button class="seg-btn ${tab === "register" ? "active" : ""}" data-action="auth-tab" data-tab="register" ${disabled}>注册</button>
+        </div>
+        <label class="field">
+          <span>邮箱</span>
+          <input id="authEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="${escapeAttr(
+            authEmail
+          )}" ${disabled} />
+        </label>
+        <label class="field">
+          <span>密码${tab === "register" ? "（至少 6 位）" : ""}</span>
+          <input id="authPassword" type="password" autocomplete="${
+            tab === "register" ? "new-password" : "current-password"
+          }" placeholder="••••••••" value="${escapeAttr(authPassword)}" ${disabled} />
+        </label>
+        ${authError ? `<p class="auth-error">${escapeHtml(authError)}</p>` : ""}
+        ${authNotice ? `<div class="notice ok">${escapeHtml(authNotice)}</div>` : ""}
+        <button class="btn btn-primary auth-submit" data-action="auth-submit" ${disabled}>
+          ${busy ? "正在连接…" : tab === "login" ? "登录" : "注册并进入"}
+        </button>
+        <p class="auth-foot">账号只用于你和队友的房间同步；不公开、不展示邮箱。</p>
+        <button class="text-btn auth-guest" data-action="auth-guest" ${disabled}>先以游客身份体验（数据仅此设备）</button>
+        <button class="text-btn auth-guest" data-action="auth-demo">回到本地演示</button>
+      </div>
+    </div>
+  `;
+}
+
+function hideAuth() {
+  const root = $("#authRoot");
+  if (root) root.innerHTML = "";
+}
+
+function captureAuthInputs() {
+  const email = $("#authEmail")?.value;
+  const password = $("#authPassword")?.value;
+  if (email !== undefined) authEmail = email.trim();
+  if (password !== undefined) authPassword = password;
+}
+
 function renderOnboarding() {
   const root = $("#onboardingRoot");
   if (!root) return;
+  hideAuth();
   const busy = onboardBusy;
   const tab = onboardTab;
   const title = tab === "create" ? "建一座两人的塔台" : "加入队友的塔台";
@@ -551,7 +649,7 @@ function renderOnboarding() {
         <button class="btn btn-primary onboarding-submit" data-action="onboard-submit" ${disabled}>
           ${busy ? "正在建立航线…" : tab === "create" ? "创建并进入" : "加入塔台"}
         </button>
-        <p class="onboarding-foot">匿名登录 · 最多两人 · 只有房间内可见</p>
+        <p class="onboarding-foot">账号或游客 · 最多两人 · 只有房间内可见</p>
         <button class="text-btn onboarding-demo" data-action="onboard-demo">先回本地演示</button>
       </div>
     </div>
@@ -577,12 +675,17 @@ function renderHeader() {
   if (dateEl) dateEl.textContent = formatDateCN();
   const modeEl = $("#modeLabel");
   if (modeEl) {
-    modeEl.textContent =
-      storeMode === "supabase"
-        ? state.room
-          ? `Supabase 实时同步 · ${state.room.code}`
-          : "正在连接 Supabase…"
-        : "双人编队在线 · 本地演示";
+    if (storeMode === "supabase") {
+      if (!state.room) {
+        modeEl.textContent = "正在连接 Supabase…";
+      } else if (authUser?.is_anonymous) {
+        modeEl.textContent = "Supabase · 游客设备未绑定";
+      } else {
+        modeEl.textContent = "Supabase · 账号已登录";
+      }
+    } else {
+      modeEl.textContent = "双人编队在线 · 本地演示";
+    }
   }
   const roomEl = $("#roomCodeTop");
   if (roomEl) roomEl.textContent = state.room?.code || "—";
@@ -621,7 +724,7 @@ function renderUsers() {
       return `
         <article class="user-card ${meta.cls} ${isMe ? "is-me" : ""}" style="--accent:${user.color}">
           <div class="user-top">
-            <div class="avatar">${user.emoji}</div>
+            <div class="avatar">${avatarMarkup(user)}</div>
             <div class="user-meta">
               <h3>${escapeHtml(user.name)} ${isMe ? '<span class="you">当前视角</span>' : ""}</h3>
               <span class="user-tag">${escapeHtml(user.tag || "机长")}</span>
@@ -692,7 +795,13 @@ function renderCheckin() {
               `<button class="seg-btn ${u.id === currentUserId ? "active" : ""}" data-action="switch-user" data-user="${u.id}">${u.emoji} ${escapeHtml(u.name)}</button>`
           )
           .join("")}</div></div>`
-      : `<div class="view-switch"><span>当前身份</span><strong class="view-name">${me.emoji} ${escapeHtml(me.name)}</strong></div>`;
+      : `<div class="view-switch"><span>当前身份</span><strong class="view-name">${avatarMarkup(
+          me
+        )} ${escapeHtml(me.name)}</strong>${
+          authUser?.is_anonymous
+            ? `<button class="text-btn" data-action="open-settings">未绑定账号 · 去绑定</button>`
+            : ""
+        }</div>`;
 
   let body;
   if (checkin) {
@@ -743,29 +852,48 @@ function renderCheckin() {
 }
 
 function renderHeatmap() {
-  const n = 30;
+  const today = formatDay();
+  const futureMode = heatmapMode !== "history";
   const days = [];
-  for (let i = n - 1; i >= 0; i -= 1) days.push(addDays(formatDay(), -i));
+  if (futureMode) {
+    // 20 days of history + today + 9 future days: checked-in days stay left,
+    // future days sit to the right of today.
+    for (let i = -20; i <= 9; i += 1) days.push(addDays(today, i));
+  } else {
+    for (let i = 29; i >= 0; i -= 1) days.push(addDays(today, -i));
+  }
+
   const labels = days
-    .map((d, i) =>
-      i % 5 === 0 || i === days.length - 1
-        ? `<span class="heat-label">${shortDay(d)}</span>`
-        : `<span class="heat-label"></span>`
-    )
+    .map((d, i) => {
+      if (d === today) return `<span class="heat-label today-label">今天</span>`;
+      if (i % 5 === 0 || i === days.length - 1) {
+        return `<span class="heat-label">${shortDay(d)}</span>`;
+      }
+      return `<span class="heat-label"></span>`;
+    })
     .join("");
 
   const rows = state.users
     .map((user) => {
       const cells = days
         .map((d) => {
+          if (d > today) {
+            return `<span class="heat-cell future" title="${shortDay(d)} · 未来" aria-label="${shortDay(
+              d
+            )} 未来"></span>`;
+          }
           const status = statusOf(user.id, d);
           const meta = STATUS_META[status];
-          return `<span class="heat-cell ${meta.cls} ${d === formatDay() ? "today" : ""}" title="${shortDay(d)} · ${escapeHtml(user.name)} · ${meta.label}" aria-label="${shortDay(d)} ${meta.label}"></span>`;
+          return `<span class="heat-cell ${meta.cls} ${
+            d === today ? "today" : ""
+          }" title="${shortDay(d)} · ${escapeHtml(user.name)} · ${
+            meta.label
+          }" aria-label="${shortDay(d)} ${meta.label}"></span>`;
         })
         .join("");
       return `
         <div class="heat-user" style="--accent:${user.color}">
-          <span class="heat-avatar">${user.emoji}</span>
+          <span class="heat-avatar">${avatarMarkup(user)}</span>
           <span>${escapeHtml(user.name)}</span>
         </div>
         ${cells}
@@ -773,15 +901,30 @@ function renderHeatmap() {
     })
     .join("");
 
+  const toggle = $("#heatmapToggle");
+  if (toggle) {
+    toggle.textContent = futureMode ? "今天起 30 天" : "近 30 天历史";
+    toggle.title = "切换时间轴：今天起 30 天 / 近 30 天历史";
+  }
+
   $("#heatmap").innerHTML = `
     <div class="heatmap-scroll">
       <div class="heatmap-grid">
-        <div class="heat-corner">近 30 天</div>
+        <div class="heat-corner">${futureMode ? "过去 → 未来" : "近 30 天"}</div>
         ${labels}
         ${rows}
       </div>
     </div>
   `;
+}
+
+function toggleHeatmap() {
+  heatmapMode = heatmapMode === "future" ? "history" : "future";
+  try {
+    localStorage.setItem("sigma-tower-heatmap-mode", heatmapMode);
+  } catch {}
+  renderHeatmap();
+  toast(heatmapMode === "future" ? "已切到：今天起 30 天" : "已切到：近 30 天历史");
 }
 
 function renderFeed() {
@@ -797,6 +940,7 @@ function renderFeed() {
     events.push({
       type: "nudge",
       emoji: from.emoji,
+      avatarUrl: from.avatarUrl || null,
       name: from.name,
       color: from.color,
       text: `给 ${to.name} 发送塔台通讯：「${n.message}」`,
@@ -812,7 +956,11 @@ function renderFeed() {
         .map(
           (ev) => `
         <div class="feed-item">
-          <div class="feed-avatar" style="--accent:${ev.color || "#c8ff4d"}">${ev.emoji}</div>
+          <div class="feed-avatar" style="--accent:${ev.color || "#0a84ff"}">${
+            ev.avatarUrl
+              ? `<img src="${escapeAttr(ev.avatarUrl)}" alt="" loading="lazy" />`
+              : ev.emoji
+          }</div>
           <div class="feed-copy">
             <p><strong>${escapeHtml(ev.name)}</strong> ${escapeHtml(ev.text)}</p>
             <span class="feed-time">${relativeTime(ev.at)}</span>
@@ -1072,6 +1220,37 @@ function openInviteModal() {
   `);
 }
 
+function accountSection() {
+  if (!authUser) return "";
+  if (authUser.is_anonymous) {
+    return `
+      <div class="settings-block">
+        <h3>账号</h3>
+        <span class="account-badge">匿名设备 · 未绑定</span>
+        <p class="muted">绑定邮箱后，房间、连击、打卡记录都会跟着账号走；换设备用邮箱登录即可恢复。</p>
+        <label class="field">
+          <span>邮箱</span>
+          <input id="bindEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span>密码（至少 6 位）</span>
+          <input id="bindPassword" type="password" autocomplete="new-password" placeholder="••••••••" />
+        </label>
+        <button class="btn btn-primary" data-action="bind-email">绑定邮箱，保留数据</button>
+        <p class="muted">如果 Supabase 开启了邮箱确认，绑定后会收到确认邮件；点击后完成。</p>
+      </div>
+    `;
+  }
+  return `
+    <div class="settings-block">
+      <h3>账号</h3>
+      <span class="account-badge bound">已绑定 · ${escapeHtml(authUser.email || "邮箱账号")}</span>
+      <p class="muted">换设备时用这个邮箱登录，房间和打卡数据会自动恢复。</p>
+      <button class="btn btn-ghost" data-action="sign-out">退出登录</button>
+    </div>
+  `;
+}
+
 function openSettingsModal() {
   const me = getUser(currentUserId);
   const isReal = storeMode === "supabase";
@@ -1082,6 +1261,16 @@ function openSettingsModal() {
     </div>
     <h2>塔台设置</h2>
     <div class="settings-block">
+      <div class="profile-row">
+        <button class="avatar" data-action="pick-avatar" title="从相册更换头像" aria-label="更换头像">
+          ${avatarMarkup(me)}
+        </button>
+        <div class="profile-copy">
+          <h3>${escapeHtml(me?.name || "机长")}</h3>
+          <p>点击头像从相册上传，会自动裁剪成 256×256。</p>
+        </div>
+        <input id="avatarInput" type="file" accept="image/*" hidden />
+      </div>
       <label class="field">
         <span>我的代号</span>
         <input id="settingsName" type="text" maxlength="12" value="${escapeAttr(me?.name || "")}" />
@@ -1093,12 +1282,18 @@ function openSettingsModal() {
       <button class="btn btn-primary" data-action="save-profile">保存资料</button>
     </div>
 
+    ${isReal && authUser ? accountSection() : ""}
+
     <div class="settings-block">
       <h3>连接方式</h3>
       ${
         isReal
           ? `<p class="muted">已连接 Supabase，实时同步中。房间码 <strong class="inline-code">${escapeHtml(state.room?.code || "—")}</strong>。</p>
-             <p class="muted">匿名身份保存在这台浏览器；清除站点数据会失去这个身份。</p>
+             <p class="muted">${
+               authUser?.is_anonymous
+                 ? "当前是游客设备身份；绑定邮箱后换设备也能找回数据。"
+                 : "数据已跟邮箱账号绑定，换设备登录同一账号即可恢复。"
+             }</p>
              <button class="btn btn-ghost" data-action="disconnect-supabase">断开，回本地演示</button>`
           : `<p class="muted">当前为本地演示，数据只在这台设备。接上 Supabase 就能和队友实时同步。</p>
              <button class="btn btn-primary" data-action="open-supabase-setup">连接 Supabase</button>`
@@ -1230,6 +1425,99 @@ async function saveProfile() {
   toast("资料已更新");
 }
 
+function pickAvatar() {
+  const input = $("#avatarInput");
+  if (input) input.click();
+}
+
+function loadImageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("图片无法解码（可能是 HEIC，请换 JPG/PNG）"));
+    };
+    img.src = url;
+  });
+}
+
+async function fileToAvatar(file) {
+  if (!file) throw new Error("没有选择图片");
+  if (!file.type.startsWith("image/")) throw new Error("请选择图片文件");
+  if (file.size > 12 * 1024 * 1024) throw new Error("图片太大，请小于 12MB");
+  const img = await loadImageFromFile(file);
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const scale = Math.max(size / img.width, size / img.height);
+  const w = img.width * scale;
+  const h = img.height * scale;
+  ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+  return { dataUrl, blob };
+}
+
+async function handleAvatarFile(file) {
+  const me = getUser(currentUserId);
+  if (!me || !file) return;
+  let avatar;
+  try {
+    avatar = await fileToAvatar(file);
+  } catch (err) {
+    toast(err.message);
+    return;
+  }
+
+  if (storeMode === "demo") {
+    me.avatarUrl = avatar.dataUrl;
+    saveState();
+    render();
+    closeModal();
+    openSettingsModal();
+    toast("头像已更新");
+    return;
+  }
+
+  try {
+    const path = `${authUser.id}/avatar-${Date.now()}.jpg`;
+    const { error } = await supabaseClient.storage
+      .from("avatars")
+      .upload(path, avatar.blob, { contentType: "image/jpeg", upsert: true });
+    if (error) throw error;
+    const { data } = supabaseClient.storage.from("avatars").getPublicUrl(path);
+    const avatarUrl = data?.publicUrl;
+    if (!avatarUrl) throw new Error("没有拿到头像地址");
+
+    const { error: rpcError } = await supabaseClient.rpc("update_profile", {
+      p_display_name: me.name,
+      p_emoji: me.emoji,
+      p_avatar_url: avatarUrl
+    });
+    if (rpcError) throw rpcError;
+
+    await refreshRoom();
+    closeModal();
+    openSettingsModal();
+    toast("头像已更新");
+  } catch (err) {
+    const msg = String(err?.message || err || "");
+    if (msg.toLowerCase().includes("bucket")) {
+      toast("头像存储桶未创建：先执行 supabase-migration-v2.sql");
+    } else if (msg.toLowerCase().includes("avatar_url") || msg.includes("Could not find the function")) {
+      toast("数据库还没加头像字段：先执行 supabase-migration-v2.sql");
+    } else {
+      toast("头像上传失败：" + msg);
+    }
+  }
+}
+
 function exportData() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -1251,29 +1539,193 @@ async function initSupabase() {
       throw new Error("Supabase 库没有加载，检查 lib/supabase.js");
     }
     supabaseClient = window.supabase.createClient(supabaseConfig.url, supabaseConfig.key, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        // Needed for email confirmation / magic links returning with tokens.
+        detectSessionInUrl: true
+      }
     });
   }
-  await ensureAuth();
+  return restoreSession();
 }
 
-async function ensureAuth() {
-  if (authUser) return authUser;
-  const { data: sessionData, error } = await supabaseClient.auth.getSession();
+async function restoreSession() {
+  const { data, error } = await supabaseClient.auth.getSession();
   if (error) throw error;
-  let session = sessionData.session;
-  if (!session) {
-    const { data, error: signError } = await supabaseClient.auth.signInAnonymously();
-    if (signError) throw signError;
-    session = data.session;
+  const session = data?.session;
+  if (session?.user) {
+    authUser = session.user;
+    currentUserId = authUser.id;
+    return authUser;
   }
-  if (!session?.user) throw new Error("匿名登录失败：没有拿到用户身份");
-  authUser = session.user;
-  currentUserId = authUser.id;
-  return authUser;
+  authUser = null;
+  currentUserId = null;
+  return null;
+}
+
+function authRedirectUrl() {
+  return `${location.origin}${location.pathname}${location.search}`;
+}
+
+async function signInEmail() {
+  if (authBusy) return;
+  captureAuthInputs();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authEmail)) {
+    authError = "请输入有效邮箱。";
+    renderAuth();
+    return;
+  }
+  if (authPassword.length < 6) {
+    authError = "密码至少 6 位。";
+    renderAuth();
+    return;
+  }
+
+  authBusy = true;
+  authError = "";
+  authNotice = "";
+  renderAuth();
+
+  try {
+    await initSupabase();
+    if (authTab === "register") {
+      const { data, error } = await supabaseClient.auth.signUp({
+        email: authEmail,
+        password: authPassword,
+        options: { emailRedirectTo: authRedirectUrl() }
+      });
+      if (error) throw error;
+      if (data.session?.user) {
+        authUser = data.user;
+        currentUserId = authUser.id;
+        authBusy = false;
+        await restoreMembership();
+      } else {
+        authBusy = false;
+        authNotice = "注册成功。请到邮箱点击确认链接，然后回来登录。";
+        renderAuth();
+      }
+      return;
+    }
+
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: authEmail,
+      password: authPassword
+    });
+    if (error) throw error;
+    authUser = data.user;
+    currentUserId = authUser.id;
+    authBusy = false;
+    await restoreMembership();
+  } catch (err) {
+    authBusy = false;
+    authError = humanizeAuthError(err);
+    renderAuth();
+  }
+}
+
+async function signInGuest() {
+  if (authBusy) return;
+  authBusy = true;
+  authError = "";
+  authNotice = "";
+  renderAuth();
+  try {
+    await initSupabase();
+    const { data, error } = await supabaseClient.auth.signInAnonymously();
+    if (error) throw error;
+    if (!data.session?.user) throw new Error("游客登录失败");
+    authUser = data.session.user;
+    currentUserId = authUser.id;
+    authBusy = false;
+    await restoreMembership();
+  } catch (err) {
+    authBusy = false;
+    authError = humanizeAuthError(err);
+    renderAuth();
+  }
+}
+
+async function bindEmail() {
+  const email = $("#bindEmail")?.value.trim();
+  const password = $("#bindPassword")?.value || "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    toast("请输入有效邮箱");
+    return;
+  }
+  if (password.length < 6) {
+    toast("密码至少 6 位");
+    return;
+  }
+  try {
+    const { data, error } = await supabaseClient.auth.updateUser(
+      { email, password },
+      { emailRedirectTo: authRedirectUrl() }
+    );
+    if (error) throw error;
+    if (data?.user) authUser = data.user;
+    if (data?.user?.email_confirmed_at || !data?.user?.is_anonymous) {
+      toast("邮箱已绑定，数据继续保留");
+    } else {
+      toast("确认邮件已发送，点击邮件里的链接即可完成绑定");
+    }
+    closeModal();
+    openSettingsModal();
+  } catch (err) {
+    toast("绑定失败：" + humanizeAuthError(err));
+  }
+}
+
+async function signOutAccount() {
+  if (!authUser || authUser.is_anonymous) {
+    toast("匿名设备不能直接退出；请先绑定邮箱");
+    return;
+  }
+  if (!confirm("退出后需要邮箱重新登录；房间数据不会删除。确定？")) return;
+  try {
+    await supabaseClient.auth.signOut();
+  } catch {}
+  authUser = null;
+  currentUserId = null;
+  state = emptyState();
+  try {
+    if (roomChannel) supabaseClient.removeChannel(roomChannel);
+  } catch {}
+  closeModal();
+  renderAuth();
+  toast("已退出登录");
+}
+
+function humanizeAuthError(err) {
+  const msg = String(err?.message || err || "");
+  const lower = msg.toLowerCase();
+  if (lower.includes("invalid login credentials")) return "邮箱或密码不对。";
+  if (lower.includes("email not confirmed")) return "邮箱还没确认，请先点邮件里的确认链接。";
+  if (lower.includes("user already registered")) return "这个邮箱已注册，直接登录即可。";
+  if (lower.includes("password should be at least")) return "密码至少 6 位。";
+  if (lower.includes("rate limit") || lower.includes("too many")) return "操作太频繁，稍后再试。";
+  if (lower.includes("signups not allowed") || lower.includes("email signups")) {
+    return "Supabase 关闭了邮箱注册：Authentication → Providers → Email 开启。";
+  }
+  if (lower.includes("anonymous sign-ins are disabled") || lower.includes("anonymous")) {
+    return "Supabase 未开启匿名登录：Authentication → Providers → Anonymous sign-ins。";
+  }
+  if (lower.includes("failed to fetch") || lower.includes("networkerror")) {
+    return "连不上 Supabase：检查网络和 Project URL。";
+  }
+  if (lower.includes("invalid api key") || lower.includes("apikey")) {
+    return "anon key 不对：到 Supabase → Settings → API 复制 anon public key。";
+  }
+  return msg || "操作失败，请重试。";
 }
 
 async function restoreMembership() {
+  if (!authUser) {
+    authBusy = false;
+    renderAuth();
+    return false;
+  }
   const { data, error } = await supabaseClient
     .from("members")
     .select("room_id")
@@ -1292,14 +1744,27 @@ async function restoreMembership() {
   return false;
 }
 
-async function loadRoom(roomId) {
-  const [roomRes, membersRes, checkinsRes, nudgesRes] = await Promise.all([
-    supabaseClient.from("rooms").select("id, code, name").eq("id", roomId).single(),
-    supabaseClient
+async function fetchRoomMembers(roomId) {
+  let res = await supabaseClient
+    .from("members")
+    .select("user_id, display_name, emoji, avatar_url, created_at")
+    .eq("room_id", roomId)
+    .order("created_at", { ascending: true });
+  // Avatar storage is an additive migration; keep the app usable before it runs.
+  if (res.error && String(res.error.message || "").includes("avatar_url")) {
+    res = await supabaseClient
       .from("members")
       .select("user_id, display_name, emoji, created_at")
       .eq("room_id", roomId)
-      .order("created_at", { ascending: true }),
+      .order("created_at", { ascending: true });
+  }
+  return res;
+}
+
+async function loadRoom(roomId) {
+  const [roomRes, membersRes, checkinsRes, nudgesRes] = await Promise.all([
+    supabaseClient.from("rooms").select("id, code, name").eq("id", roomId).single(),
+    fetchRoomMembers(roomId),
     supabaseClient
       .from("checkins")
       .select("id, user_id, day, status, note, tags, created_at, updated_at")
@@ -1323,6 +1788,7 @@ async function loadRoom(roomId) {
     id: m.user_id,
     name: m.display_name,
     emoji: m.emoji || "🦍",
+    avatarUrl: m.avatar_url || null,
     color: USER_COLORS[i % USER_COLORS.length],
     tag: i === 0 ? "机长 A" : "机长 B"
   }));
@@ -1372,11 +1838,7 @@ async function refreshRoom() {
   try {
     const roomId = state.room.id;
     const [membersRes, checkinsRes, nudgesRes] = await Promise.all([
-      supabaseClient
-        .from("members")
-        .select("user_id, display_name, emoji, created_at")
-        .eq("room_id", roomId)
-        .order("created_at", { ascending: true }),
+      fetchRoomMembers(roomId),
       supabaseClient
         .from("checkins")
         .select("id, user_id, day, status, note, tags, created_at, updated_at")
@@ -1397,6 +1859,7 @@ async function refreshRoom() {
       id: m.user_id,
       name: m.display_name,
       emoji: m.emoji || "🦍",
+      avatarUrl: m.avatar_url || null,
       color: USER_COLORS[i % USER_COLORS.length],
       tag: i === 0 ? "机长 A" : "机长 B"
     }));
@@ -1501,7 +1964,12 @@ async function submitOnboarding() {
   renderOnboarding();
 
   try {
-    await initSupabase();
+    await restoreSession();
+    if (!authUser) {
+      onboardBusy = false;
+      renderAuth();
+      return;
+    }
     let roomId;
 
     if (onboardTab === "create") {
@@ -1716,6 +2184,42 @@ document.addEventListener("click", (e) => {
     if (confirm("重置演示数据？本机当前的打卡记录会被清空。")) resetDemo();
     return;
   }
+  if (action === "auth-tab") {
+    captureAuthInputs();
+    authTab = target.dataset.tab === "register" ? "register" : "login";
+    authError = "";
+    authNotice = "";
+    renderAuth();
+    return;
+  }
+  if (action === "auth-submit") {
+    signInEmail();
+    return;
+  }
+  if (action === "auth-guest") {
+    signInGuest();
+    return;
+  }
+  if (action === "auth-demo") {
+    goDemoMode();
+    return;
+  }
+  if (action === "bind-email") {
+    bindEmail();
+    return;
+  }
+  if (action === "sign-out") {
+    signOutAccount();
+    return;
+  }
+  if (action === "pick-avatar") {
+    pickAvatar();
+    return;
+  }
+  if (action === "toggle-heatmap") {
+    toggleHeatmap();
+    return;
+  }
   if (action === "onboard-tab") {
     captureOnboardInputs();
     onboardTab = target.dataset.tab === "join" ? "join" : "create";
@@ -1745,10 +2249,18 @@ document.addEventListener("click", (e) => {
   }
 });
 
+document.addEventListener("change", (e) => {
+  if (e.target?.id === "avatarInput" && e.target.files?.[0]) {
+    handleAvatarFile(e.target.files[0]);
+    e.target.value = "";
+  }
+});
+
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeModal();
 });
 
+$("#accountBtn").addEventListener("click", openSettingsModal);
 $("#inviteBtn").addEventListener("click", openInviteModal);
 $("#settingsBtn").addEventListener("click", openSettingsModal);
 $("#refreshFeed").addEventListener("click", () => {
@@ -1781,15 +2293,20 @@ window.addEventListener("focus", () => {
 
 async function boot() {
   if (storeMode === "supabase") {
-    onboardBusy = true;
-    renderOnboarding();
+    authBusy = true;
+    renderAuth();
     try {
       await initSupabase();
-      await restoreMembership();
+      if (!authUser) {
+        authBusy = false;
+        renderAuth();
+      } else {
+        await restoreMembership();
+      }
     } catch (err) {
-      onboardBusy = false;
-      onboardError = humanizeSupabaseError(err);
-      renderOnboarding();
+      authBusy = false;
+      authError = humanizeAuthError(err);
+      renderAuth();
     }
   } else {
     render();
